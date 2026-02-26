@@ -1,0 +1,961 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>☀️ Kodaikanal Solar Observatory — KSO/IIA</title>
+<link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@400;700;900&family=Exo+2:wght@300;400;600&family=Space+Mono:wght@400;700&display=swap" rel="stylesheet"/>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/animejs/3.2.1/anime.min.js"></script>
+<style>
+:root {
+  --sun: #FFD700;
+  --sun-glow: #FF8C00;
+  --corona: #FFA500;
+  --space: #020818;
+  --deep: #040d1e;
+  --card: rgba(8,24,60,0.92);
+  --border: rgba(255,200,50,0.25);
+  --peak: #FF4500;
+  --noise: #00BFFF;
+  --text: #E8F4FF;
+  --dim: #7a9bbf;
+  --green: #39FF14;
+  --moon: #C0C8D8;
+  --theory: #7B68EE;
+}
+* { margin:0; padding:0; box-sizing:border-box; }
+html, body {
+  width:100%; height:100%; background:var(--space);
+  color:var(--text); font-family:'Exo 2',sans-serif;
+  overflow:hidden;
+}
+#starfield { position:fixed; inset:0; z-index:0; pointer-events:none; }
+#kso-badge {
+  position:fixed; top:12px; left:50%; transform:translateX(-50%);
+  z-index:200; display:flex; align-items:center; gap:12px;
+  background:rgba(2,8,30,0.88); border:1px solid rgba(255,200,0,0.35);
+  border-radius:40px; padding:7px 22px; backdrop-filter:blur(14px);
+  box-shadow:0 0 30px rgba(255,180,0,0.15);
+}
+.kso-sun-cartoon {
+  width:42px; height:42px; border-radius:50%; flex-shrink:0;
+  background:radial-gradient(circle at 38% 35%, #fffde4 0%, #FFD700 35%, #FF8C00 65%, #FF4500 100%);
+  box-shadow:0 0 18px 6px rgba(255,200,0,0.7);
+  animation:sun-breathe 3s ease-in-out infinite;
+  position:relative;
+}
+.kso-sun-cartoon::before {
+  content:'😊'; font-size:20px; position:absolute;
+  top:50%; left:50%; transform:translate(-50%,-50%);
+  filter:drop-shadow(0 0 3px rgba(255,140,0,0.8));
+  animation:sun-wink 4s ease-in-out infinite;
+}
+@keyframes sun-breathe {
+  0%,100%{box-shadow:0 0 18px 6px rgba(255,200,0,0.7);transform:scale(1);}
+  50%{box-shadow:0 0 35px 14px rgba(255,220,0,0.95);transform:scale(1.1);}
+}
+@keyframes sun-wink {
+  0%,85%,100%{content:'😊';}
+  90%{content:'😉';}
+}
+.kso-title { line-height:1.2; }
+.kso-title h1 {
+  font-family:'Orbitron',sans-serif; font-size:0.85rem; font-weight:900;
+  letter-spacing:0.14em;
+  background:linear-gradient(90deg,#FFD700,#FFF5A0,#FF8C00);
+  -webkit-background-clip:text; -webkit-text-fill-color:transparent;
+  text-transform:uppercase;
+}
+.kso-title p {
+  font-family:'Space Mono',monospace; font-size:0.6rem;
+  color:var(--dim); letter-spacing:0.25em; text-transform:uppercase; margin-top:1px;
+}
+.live-dot-wrap {
+  display:flex; align-items:center; gap:6px;
+  font-family:'Space Mono',monospace; font-size:0.62rem; color:var(--green);
+  background:rgba(57,255,20,0.1); border:1px solid rgba(57,255,20,0.35);
+  border-radius:14px; padding:4px 10px;
+}
+.live-dot { width:7px; height:7px; border-radius:50%; background:var(--green); animation:blink 1.2s infinite; }
+@keyframes blink{0%,100%{opacity:1;}50%{opacity:0.15;}}
+#clock-strip {
+  position:fixed; top:12px; right:20px; z-index:200;
+  font-family:'Orbitron',monospace; font-size:0.9rem;
+  color:var(--sun); letter-spacing:0.12em;
+  background:rgba(2,8,30,0.88); border:1px solid rgba(255,200,0,0.25);
+  border-radius:10px; padding:6px 14px; backdrop-filter:blur(10px);
+}
+#clock-strip span { font-size:0.58rem; color:var(--dim); display:block; text-align:right; letter-spacing:0.2em; margin-bottom:2px; }
+#ctrl-panel {
+  position:fixed; top:12px; left:20px; z-index:200;
+  display:flex; gap:8px; align-items:center;
+}
+.btn {
+  padding:8px 14px; border:none; border-radius:9px; cursor:pointer;
+  font-family:'Orbitron',monospace; font-size:0.65rem; font-weight:700;
+  letter-spacing:0.08em; text-transform:uppercase; transition:all 0.22s;
+  white-space:nowrap;
+}
+.btn-upload {
+  background:linear-gradient(135deg,#1a3a6e,#0d2044);
+  color:var(--moon); border:1px solid rgba(192,200,216,0.4);
+}
+.btn-upload:hover{background:linear-gradient(135deg,#234c8c,#152d5c);transform:translateY(-2px);}
+.btn-demo {
+  background:linear-gradient(135deg,var(--sun-glow),var(--sun));
+  color:#020818;
+  box-shadow:0 3px 14px rgba(255,150,0,0.45);
+}
+.btn-demo:hover{box-shadow:0 5px 22px rgba(255,200,0,0.65);transform:translateY(-2px);}
+#file-name {
+  font-family:'Space Mono',monospace; font-size:0.6rem;
+  color:var(--sun); max-width:140px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;
+}
+input[type=file]{display:none;}
+
+/* ── Celestial Panel ── */
+#celestial-panel {
+  position:fixed; top:70px; right:20px; z-index:200;
+  background:rgba(2,8,30,0.93); border:1px solid rgba(123,104,238,0.45);
+  border-radius:14px; padding:12px 16px; backdrop-filter:blur(14px);
+  box-shadow:0 0 22px rgba(123,104,238,0.15);
+  min-width:215px;
+  animation:panel-glow 4s ease-in-out infinite;
+}
+@keyframes panel-glow{
+  0%,100%{box-shadow:0 0 22px rgba(123,104,238,0.15);}
+  50%{box-shadow:0 0 34px rgba(123,104,238,0.35);}
+}
+.cp-title {
+  font-family:'Orbitron',monospace; font-size:0.62rem; font-weight:700;
+  letter-spacing:0.2em; color:var(--theory); text-transform:uppercase;
+  margin-bottom:10px; display:flex; align-items:center; gap:6px;
+}
+.cp-row {
+  display:flex; justify-content:space-between; align-items:center;
+  margin-bottom:6px; gap:12px;
+}
+.cp-label {
+  font-family:'Space Mono',monospace; font-size:0.58rem;
+  color:var(--dim); letter-spacing:0.12em; text-transform:uppercase;
+  flex-shrink:0;
+}
+.cp-value {
+  font-family:'Orbitron',monospace; font-size:0.66rem; font-weight:700;
+  color:var(--text); letter-spacing:0.04em; text-align:right;
+}
+.transit-val { color:#FFD700 !important; }
+.ra-val      { color:#7FFFD4 !important; }
+.dec-val     { color:#FF9999 !important; }
+.cp-divider  { height:1px; background:rgba(123,104,238,0.22); margin:8px 0; }
+.cp-theory-badge {
+  display:flex; align-items:center; gap:5px;
+  font-family:'Space Mono',monospace; font-size:0.55rem; color:var(--theory);
+  background:rgba(123,104,238,0.1); border:1px solid rgba(123,104,238,0.28);
+  border-radius:8px; padding:4px 8px; margin-top:6px;
+}
+.theory-dot { width:8px; height:8px; border-radius:50%; background:var(--theory); flex-shrink:0; }
+
+/* ── Scale bar ── */
+#scale-bar {
+  position:fixed; bottom:0; left:0; right:0; z-index:200;
+  display:flex; gap:0; align-items:stretch;
+  background:rgba(2,8,24,0.93); border-top:1px solid var(--border);
+  backdrop-filter:blur(12px); height:46px;
+}
+.scale-item {
+  flex:1; display:flex; align-items:center; justify-content:center; gap:7px;
+  padding:0 10px; border-right:1px solid rgba(255,200,50,0.1);
+  font-family:'Space Mono',monospace; font-size:0.6rem;
+}
+.scale-item:last-child{border-right:none;}
+.scale-label { color:var(--dim); letter-spacing:0.15em; text-transform:uppercase; }
+.scale-val { color:var(--text); font-weight:700; letter-spacing:0.05em; }
+.scale-dot { width:8px; height:8px; border-radius:50%; flex-shrink:0; }
+
+/* ── Chart area ── */
+#chart-area {
+  position:fixed; inset:0; z-index:1;
+  padding:70px 12px 55px;
+}
+#mainCanvas { width:100% !important; height:100% !important; }
+
+/* ── Loader ── */
+#loader {
+  display:none; position:fixed; inset:0; z-index:999;
+  background:rgba(2,8,24,0.92); backdrop-filter:blur(8px);
+  align-items:center; justify-content:center; flex-direction:column; gap:20px;
+}
+#loader.active{display:flex;}
+.loader-sun {
+  width:70px; height:70px; border-radius:50%;
+  background:radial-gradient(circle,#fff 0%,#FFD700 30%,#FF8C00 60%,transparent 100%);
+  animation:spin-glow 1.5s linear infinite;
+  box-shadow:0 0 40px 15px rgba(255,200,0,0.6);
+  font-size:34px; display:flex; align-items:center; justify-content:center;
+}
+@keyframes spin-glow{
+  0%{transform:rotate(0deg) scale(1);}
+  50%{box-shadow:0 0 60px 25px rgba(255,220,0,0.9);transform:rotate(180deg) scale(1.1);}
+  100%{transform:rotate(360deg) scale(1);}
+}
+.loader-text {
+  font-family:'Orbitron',monospace; letter-spacing:0.3em;
+  color:var(--sun); font-size:0.8rem; animation:flicker 1s ease infinite;
+}
+@keyframes flicker{0%,100%{opacity:1;}50%{opacity:0.35;}}
+
+/* ── Scientist ── */
+#scientist {
+  position:fixed; right:16px; bottom:52px; z-index:150;
+  width:64px; animation:scientist-float 3.5s ease-in-out infinite;
+  cursor:pointer; user-select:none;
+  filter:drop-shadow(0 0 8px rgba(255,200,0,0.4));
+}
+@keyframes scientist-float{
+  0%,100%{transform:translateY(0px);}
+  50%{transform:translateY(-8px);}
+}
+#speech-bubble {
+  position:fixed; right:84px; bottom:88px; z-index:151;
+  background:rgba(4,14,40,0.97); border:1px solid rgba(255,200,50,0.4);
+  border-radius:12px 12px 0 12px; padding:8px 12px;
+  font-family:'Space Mono',monospace; font-size:0.62rem; color:var(--text);
+  max-width:200px; line-height:1.5;
+  opacity:0; pointer-events:none; transition:opacity 0.3s;
+  box-shadow:0 0 18px rgba(255,200,0,0.2);
+}
+#speech-bubble.show{opacity:1;}
+
+/* ── Empty state ── */
+#empty-state {
+  position:fixed; inset:0; z-index:10;
+  display:flex; flex-direction:column; align-items:center; justify-content:center;
+  gap:18px; pointer-events:none;
+}
+.orbit-sys { position:relative; width:120px; height:120px; }
+.o-center {
+  position:absolute; top:50%; left:50%; transform:translate(-50%,-50%);
+  width:38px; height:38px; border-radius:50%;
+  background:radial-gradient(circle,#fff 0%,#FFD700 50%,#FF8C00 100%);
+  box-shadow:0 0 22px 8px rgba(255,200,0,0.7);
+  animation:sun-breathe 2.5s ease-in-out infinite;
+  display:flex; align-items:center; justify-content:center; font-size:18px;
+}
+.o-ring { position:absolute; top:50%; left:50%; border-radius:50%; border:1px solid rgba(255,200,0,0.2); transform:translate(-50%,-50%); }
+.o-ring-1{width:72px;height:72px;}
+.o-ring-2{width:112px;height:112px;}
+.o-planet {
+  position:absolute; border-radius:50%;
+  top:50%; left:50%; display:flex; align-items:center; justify-content:center;
+}
+.o-p1{width:14px;height:14px;font-size:10px;animation:orb1 4s linear infinite;transform-origin:-26px 0;}
+.o-p2{width:14px;height:14px;font-size:10px;animation:orb2 7s linear infinite;transform-origin:-46px 0;}
+@keyframes orb1{from{transform:rotate(0deg) translateX(26px);}to{transform:rotate(360deg) translateX(26px);}}
+@keyframes orb2{from{transform:rotate(0deg) translateX(46px);}to{transform:rotate(360deg) translateX(46px);}}
+.empty-txt { font-family:'Orbitron',monospace; font-size:1rem; color:var(--dim); letter-spacing:0.15em; text-align:center; }
+.empty-sub { font-size:0.72rem; color:rgba(122,155,191,0.55); }
+#scan-overlay {
+  position:fixed; inset:0; z-index:2; pointer-events:none;
+  background:repeating-linear-gradient(0deg,transparent,transparent 3px,rgba(255,255,255,0.012) 3px,rgba(255,255,255,0.012) 4px);
+}
+</style>
+</head>
+<body>
+
+<canvas id="starfield"></canvas>
+<div id="scan-overlay"></div>
+
+<div id="loader">
+  <div class="loader-sun">☀️</div>
+  <div class="loader-text">PROCESSING SOLAR DATA…</div>
+</div>
+
+<div id="kso-badge">
+  <div class="kso-sun-cartoon"></div>
+  <div class="kso-title">
+    <h1>Kodaikanal Solar Observatory</h1>
+    <p>Indian Institute of Astrophysics &nbsp;·&nbsp; KSO / IIA &nbsp;·&nbsp; Kodaikanal, Tamil Nadu</p>
+  </div>
+  <div class="live-dot-wrap"><div class="live-dot"></div>LIVE</div>
+</div>
+
+<div id="clock-strip">
+  <span>OBS TIME (IST)</span>
+  <span id="clock">--:--:--</span>
+</div>
+
+<div id="ctrl-panel">
+  <button class="btn btn-upload" onclick="document.getElementById('fileInput').click()">📂 Upload Excel</button>
+  <input type="file" id="fileInput" accept=".xlsx,.xls,.csv"/>
+  <button class="btn btn-demo" onclick="loadDemo()">⚡ Demo Data</button>
+  <span id="file-name"></span>
+</div>
+
+<!-- Solar Ephemeris Panel -->
+<div id="celestial-panel">
+  <div class="cp-title">☀️ Solar Ephemeris · Today</div>
+  <div class="cp-row">
+    <span class="cp-label">Transit (IST)</span>
+    <span class="cp-value transit-val" id="cp-transit">Calculating…</span>
+  </div>
+  <div class="cp-row">
+    <span class="cp-label">RA (J2000)</span>
+    <span class="cp-value ra-val" id="cp-ra">—</span>
+  </div>
+  <div class="cp-row">
+    <span class="cp-label">Dec (J2000)</span>
+    <span class="cp-value dec-val" id="cp-dec">—</span>
+  </div>
+  <div class="cp-divider"></div>
+  <div class="cp-row">
+    <span class="cp-label">Sunrise</span>
+    <span class="cp-value" id="cp-sunrise" style="color:#FFDA6A;">—</span>
+  </div>
+  <div class="cp-row">
+    <span class="cp-label">Sunset</span>
+    <span class="cp-value" id="cp-sunset" style="color:#FF7043;">—</span>
+  </div>
+  <div class="cp-divider"></div>
+  <div class="cp-theory-badge">
+    <div class="theory-dot"></div>
+    Theory: Gaussian ±20 min FWHM
+  </div>
+</div>
+
+<div id="chart-area">
+  <div id="empty-state">
+    <div class="orbit-sys">
+      <div class="o-ring o-ring-1"></div>
+      <div class="o-ring o-ring-2"></div>
+      <div class="o-center">☀️</div>
+      <div class="o-planet o-p1">🌙</div>
+      <div class="o-planet o-p2">🌍</div>
+    </div>
+    <div class="empty-txt">Awaiting Observation Data</div>
+    <div class="empty-sub">Upload your KSO Excel file or click ⚡ Demo Data</div>
+  </div>
+  <canvas id="mainCanvas" style="display:none;"></canvas>
+</div>
+
+<div id="scale-bar">
+  <div class="scale-item">
+    <div class="scale-dot" style="background:var(--moon);"></div>
+    <span class="scale-label">Date</span>
+    <span class="scale-val" id="si-date">—</span>
+  </div>
+  <div class="scale-item">
+    <div class="scale-dot" style="background:var(--sun);"></div>
+    <span class="scale-label">Obs.</span>
+    <span class="scale-val" style="color:#FFD700;letter-spacing:0">━</span>
+    <span class="scale-val">Solar Intensity</span>
+  </div>
+  <div class="scale-item">
+    <div class="scale-dot" style="background:var(--theory);"></div>
+    <span class="scale-label">Theory</span>
+    <span class="scale-val" style="color:var(--theory);letter-spacing:0">╌</span>
+    <span class="scale-val">Gaussian Transit</span>
+  </div>
+  <div class="scale-item">
+    <div class="scale-dot" style="background:var(--peak);"></div>
+    <span class="scale-label">Peak</span>
+    <span class="scale-val" id="si-peak">—</span>
+  </div>
+  <div class="scale-item">
+    <div class="scale-dot" style="background:var(--noise);"></div>
+    <span class="scale-label">Noise</span>
+    <span class="scale-val" id="si-noise">—</span>
+  </div>
+  <div class="scale-item">
+    <div class="scale-dot" style="background:#b388ff;"></div>
+    <span class="scale-label">SNR</span>
+    <span class="scale-val" id="si-snr">— dB</span>
+  </div>
+  <div class="scale-item">
+    <span class="scale-label">Transit IST</span>
+    <span class="scale-val" id="si-transit">—</span>
+  </div>
+</div>
+
+<div id="scientist" onclick="toggleBubble()">🔭👨‍🔬</div>
+<div id="speech-bubble">Click "Demo Data" or upload an Excel file to start observing!</div>
+
+<script>
+// ════════════════════════════════════════════════════════
+// STARFIELD
+// ════════════════════════════════════════════════════════
+(function(){
+  const c=document.getElementById('starfield');
+  const ctx=c.getContext('2d');
+  let stars=[];
+  function resize(){ c.width=window.innerWidth; c.height=window.innerHeight; }
+  function mkStars(){stars=[];for(let i=0;i<300;i++)stars.push({x:Math.random()*c.width,y:Math.random()*c.height,r:Math.random()*1.4+0.2,a:Math.random()});}
+  function draw(){
+    ctx.clearRect(0,0,c.width,c.height);
+    stars.forEach(s=>{ctx.beginPath();ctx.arc(s.x,s.y,s.r,0,Math.PI*2);ctx.fillStyle=`rgba(220,235,255,${s.a})`;ctx.fill();s.a+=(Math.random()-0.5)*0.025;s.a=Math.max(0.05,Math.min(0.95,s.a));});
+    requestAnimationFrame(draw);
+  }
+  resize();mkStars();draw();
+  window.addEventListener('resize',()=>{resize();mkStars();});
+})();
+
+// ════════════════════════════════════════════════════════
+// IST CLOCK
+// ════════════════════════════════════════════════════════
+(function(){
+  function upd(){
+    const n=new Date();
+    const ist=new Date(n.getTime()+n.getTimezoneOffset()*60000+330*60000);
+    document.getElementById('clock').textContent=[ist.getHours(),ist.getMinutes(),ist.getSeconds()].map(v=>String(v).padStart(2,'0')).join(':');
+  }
+  upd();setInterval(upd,1000);
+})();
+
+// ════════════════════════════════════════════════════════
+// SOLAR EPHEMERIS (pure JS astronomical formulas)
+// Location: Kodaikanal, Tamil Nadu
+// ════════════════════════════════════════════════════════
+const LAT=10.2381, LON=77.4892;
+let solarTransitIST=null;   // "HH:MM:SS" string
+let solarTransitMin=null;   // minutes from midnight IST
+
+function degToRad(d){return d*Math.PI/180;}
+function radToDeg(r){return r*180/Math.PI;}
+
+function computeSolarEphemeris(date){
+  // Julian Day Number for date at 12 UTC
+  const y=date.getUTCFullYear(), mo=date.getUTCMonth()+1, d=date.getUTCDate();
+  const JD=367*y - Math.floor(7*(y+Math.floor((mo+9)/12))/4) + Math.floor(275*mo/9) + d + 1721013.5 + 0.5;
+  const n=JD-2451545.0; // days since J2000.0
+
+  // Geometric mean longitude and anomaly
+  const L0=(280.46646+0.9856474*n)%360;
+  const M=degToRad((357.52911+0.98560028*n)%360);
+
+  // Equation of center
+  const C=1.914602*Math.sin(M)+0.019993*Math.sin(2*M)+0.000289*Math.sin(3*M);
+  const sunLon=L0+C; // Sun's true longitude (degrees)
+
+  // Apparent ecliptic longitude (approx)
+  const omega=125.04-0.052592*n;
+  const lambda=sunLon-0.00569-0.00478*Math.sin(degToRad(omega));
+
+  // Mean obliquity
+  const eps0=23.0+(26.0+(21.448-n*0.013004)/60)/60;
+  const eps=degToRad(eps0+0.00256*Math.cos(degToRad(omega)));
+
+  // RA and Dec
+  const lam=degToRad(lambda);
+  let ra=Math.atan2(Math.cos(eps)*Math.sin(lam), Math.cos(lam));
+  if(ra<0) ra+=2*Math.PI;
+  const dec=Math.asin(Math.sin(eps)*Math.sin(lam));
+
+  // RA → h m s
+  const ra_h=radToDeg(ra)/15;
+  const rah=Math.floor(ra_h);
+  const ram=Math.floor((ra_h-rah)*60);
+  const ras=Math.round(((ra_h-rah)*60-ram)*60);
+  const raStr=`${String(rah).padStart(2,'0')}h ${String(ram).padStart(2,'0')}m ${String(ras).padStart(2,'0')}s`;
+
+  // Dec → ° ' "
+  const dec_d=radToDeg(dec);
+  const sign=dec_d>=0?'+':'-';
+  const da=Math.abs(dec_d);
+  const dd=Math.floor(da), dm=Math.floor((da-dd)*60), ds=Math.round(((da-dd)*60-dm)*60);
+  const decStr=`${sign}${String(dd).padStart(2,'0')}° ${String(dm).padStart(2,'0')}' ${String(ds).padStart(2,'0')}"`;
+
+  // Equation of Time (minutes)
+  const e=0.016708634-n*0.000042037;
+  const y2=Math.tan(eps/2)**2;
+  const L0r=degToRad(L0);
+  const eotRad=y2*Math.sin(2*L0r)-2*e*Math.sin(M)+4*e*y2*Math.sin(M)*Math.cos(2*L0r)-0.5*y2*y2*Math.sin(4*L0r)-1.25*e*e*Math.sin(2*M);
+  const eot=radToDeg(eotRad)*4; // minutes
+
+  // Solar noon in UTC minutes from midnight
+  const lonCorr=LON*4;
+  const solarNoonUTC=720-lonCorr-eot;
+  const solarNoonIST=solarNoonUTC+330; // IST=UTC+5:30=+330min
+
+  const snh=Math.floor(solarNoonIST/60)%24;
+  const snm=Math.floor(solarNoonIST%60);
+  const sns=Math.round((solarNoonIST%1)*60);
+  const transitStr=`${String(snh).padStart(2,'0')}:${String(snm).padStart(2,'0')}:${String(sns).padStart(2,'0')}`;
+
+  // Sunrise/Sunset hour angle
+  const cosHA=(-Math.sin(degToRad(0.833))-Math.sin(degToRad(LAT))*Math.sin(dec))/(Math.cos(degToRad(LAT))*Math.cos(dec));
+  let sunriseStr='—', sunsetStr='—';
+  if(Math.abs(cosHA)<=1){
+    const haDeg=radToDeg(Math.acos(cosHA));
+    const haMin=haDeg*4;
+    const fmt=m=>{const hh=Math.floor(m/60)%24,mm=Math.floor(m%60);return `${String(hh).padStart(2,'0')}:${String(mm).padStart(2,'0')}`;};
+    sunriseStr=fmt(solarNoonIST-haMin)+' IST';
+    sunsetStr=fmt(solarNoonIST+haMin)+' IST';
+  }
+
+  return {raStr, decStr, transitStr, transitMin:solarNoonIST, sunriseStr, sunsetStr};
+}
+
+function updateCelestialPanel(){
+  const now=new Date();
+  // IST date
+  const istMs=now.getTime()+now.getTimezoneOffset()*60000+330*60000;
+  const istDate=new Date(istMs);
+  try{
+    const eph=computeSolarEphemeris(istDate);
+    document.getElementById('cp-transit').textContent=eph.transitStr;
+    document.getElementById('cp-ra').textContent=eph.raStr;
+    document.getElementById('cp-dec').textContent=eph.decStr;
+    document.getElementById('cp-sunrise').textContent=eph.sunriseStr;
+    document.getElementById('cp-sunset').textContent=eph.sunsetStr;
+    solarTransitIST=eph.transitStr;
+    solarTransitMin=eph.transitMin;
+    document.getElementById('si-transit').textContent=eph.transitStr;
+    if(currentData) renderChart(currentData);
+  }catch(e){
+    document.getElementById('cp-transit').textContent='Error';
+    console.error(e);
+  }
+}
+
+// ════════════════════════════════════════════════════════
+// STATE
+// ════════════════════════════════════════════════════════
+let chartInst=null, currentData=null;
+
+// ════════════════════════════════════════════════════════
+// FILE UPLOAD
+// ════════════════════════════════════════════════════════
+document.getElementById('fileInput').addEventListener('change',async function(e){
+  const f=e.target.files[0]; if(!f) return;
+  document.getElementById('file-name').textContent=f.name;
+  showLoader();
+  if(!window.XLSX) await loadScript('https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js');
+  const reader=new FileReader();
+  reader.onload=function(ev){
+    try{
+      const wb=XLSX.read(new Uint8Array(ev.target.result),{type:'array'});
+      const rows=XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]],{defval:''});
+      const parsed=parseData(rows);
+      if(!parsed){hideLoader();alert('Could not parse the Excel file.');return;}
+      currentData=parsed; hideLoader(); renderAll(parsed);
+    }catch(err){hideLoader();alert('Error: '+err.message);}
+  };
+  reader.readAsArrayBuffer(f);
+});
+
+function loadScript(src){
+  return new Promise((res,rej)=>{const s=document.createElement('script');s.src=src;s.onload=res;s.onerror=rej;document.head.appendChild(s);});
+}
+
+function parseData(rows){
+  if(!rows||!rows.length) return null;
+  const keys=Object.keys(rows[0]);
+  let tCol=null,iCol=null;
+  for(const k of keys){
+    const kl=k.toLowerCase();
+    if((kl.includes('intensity')||kl.includes('signal'))&&!iCol) iCol=k;
+    if((kl.includes('ist')||kl.includes('time'))&&!tCol) tCol=k;
+  }
+  if(!iCol){for(let i=keys.length-1;i>=0;i--){if(typeof rows[0][keys[i]]==='number'){iCol=keys[i];break;}}}
+  if(!tCol&&keys.length>=2) tCol=keys[1];
+  if(!iCol) return null;
+  const times=[],intensity=[];let dateVal='';
+  for(const r of rows){
+    const v=parseFloat(r[iCol]);
+    if(!isNaN(v)){times.push(String(r[tCol]||''));intensity.push(v);}
+    if(!dateVal&&r['Date']) dateVal=String(r['Date']);
+  }
+  if(!intensity.length) return null;
+  return buildData(times,intensity,dateVal||'Unknown',false);
+}
+
+// ════════════════════════════════════════════════════════
+// TIME HELPER
+// ════════════════════════════════════════════════════════
+function timeStrToMin(s){
+  const parts=String(s).trim().split(':').map(Number);
+  if(parts.length>=2&&!isNaN(parts[0])&&!isNaN(parts[1]))
+    return parts[0]*60+parts[1]+(parts[2]||0)/60;
+  return null;
+}
+
+// ════════════════════════════════════════════════════════
+// THEORETICAL GAUSSIAN TRANSIT CURVE
+// Peak at solar transit time (solar noon IST for Kodaikanal)
+// Total width: 40 min (±20 min from peak)
+// FWHM = 40 min → sigma = 40/(2*sqrt(2*ln2)) ≈ 16.99 min
+// ════════════════════════════════════════════════════════
+function buildTheoryDataset(times, stats, transitMinutes){
+  if(transitMinutes===null) return new Array(times.length).fill(null);
+  const FWHM=40;
+  const sigma=FWHM/(2*Math.sqrt(2*Math.log(2))); // ~16.99 min
+  const peak=stats.max;
+  const base=Math.max(0, stats.min*0.05);
+  return times.map(t=>{
+    const m=timeStrToMin(t);
+    if(m===null) return null;
+    const dt=m-transitMinutes;
+    return base+peak*Math.exp(-(dt*dt)/(2*sigma*sigma));
+  });
+}
+
+// ════════════════════════════════════════════════════════
+// BUILD DATA
+// ════════════════════════════════════════════════════════
+function buildData(times,intensity,obs_date,is_demo){
+  const sig=intensity;
+  const sigMin=Math.min(...sig),sigMax=Math.max(...sig),n=sig.length;
+  const sigMean=sig.reduce((a,b)=>a+b,0)/n;
+  const sigStd=Math.sqrt(sig.map(x=>(x-sigMean)**2).reduce((a,b)=>a+b,0)/n);
+  const snr=sigStd>0?20*Math.log10((sigMax-sigMin)/sigStd):0;
+  return{times,intensity:sig,peaks:detectPeaks(sig,0.85,50),noiseRegions:detectNoise(sig,0.1),
+    stats:{min:sigMin,max:sigMax,mean:sigMean,std:sigStd,count:n,snr},obs_date,is_demo};
+}
+function detectPeaks(sig,mhf,md){
+  const peaks=[];if(sig.length<3)return peaks;
+  const mn=Math.min(...sig),mx=Math.max(...sig),th=mn+(mx-mn)*mhf;
+  let i=1;
+  while(i<sig.length-1){
+    if(sig[i]>th){const ws=Math.max(0,i-md),we=Math.min(sig.length,i+md);if(sig[i]===Math.max(...sig.slice(ws,we))){peaks.push({index:i,value:sig[i]});i+=md;continue;}}i++;
+  }return peaks;
+}
+function detectNoise(sig,tf){
+  const noise=[];const mn=Math.min(...sig),mx=Math.max(...sig),nl=mn+(mx-mn)*tf;
+  let inN=false,start=0;
+  for(let i=0;i<sig.length;i++){if(sig[i]<=nl&&!inN){inN=true;start=i;}else if(sig[i]>nl&&inN){inN=false;if(i-start>5)noise.push({start,end:i});}}
+  if(inN&&sig.length-start>5)noise.push({start,end:sig.length-1});
+  return noise;
+}
+
+// ════════════════════════════════════════════════════════
+// DEMO DATA — peak aligned with computed solar transit
+// ════════════════════════════════════════════════════════
+async function loadDemo(){
+  showLoader();
+  await new Promise(r=>setTimeout(r,1100));
+  const n=700;
+  const noise=()=>(Math.random()-0.5)*0.04;
+  const gauss=(x,mu,s)=>Math.exp(-((x-mu)**2)/(2*s*s));
+
+  // Window: 05:30 IST → 18:00 IST
+  const startMin=330, endMin=1080;
+  // Fractional position of transit in this window
+  let transitFrac=0.52;
+  if(solarTransitMin!==null){
+    transitFrac=Math.max(0.08,Math.min(0.92,(solarTransitMin-startMin)/(endMin-startMin)));
+  }
+  const t=Array.from({length:n},(_,i)=>i/(n-1));
+  const sig=t.map(x=>Math.max(0, 0.04+noise()*0.5+0.96*gauss(x,transitFrac,0.045)+noise()*0.04));
+
+  const times=t.map(frac=>{
+    const totalMin=startMin+frac*(endMin-startMin);
+    const hh=Math.floor(totalMin/60)%24, mm=Math.floor(totalMin%60), ss=Math.round((totalMin%1)*60);
+    return `${String(hh).padStart(2,'0')}:${String(mm).padStart(2,'0')}:${String(ss).padStart(2,'0')}`;
+  });
+
+  const obs=new Date().toISOString().split('T')[0];
+  currentData=buildData(times,sig,obs,true);
+  hideLoader(); renderAll(currentData);
+  setSpeech(`Demo loaded! Transit at ${solarTransitIST||'—'} IST 🌞 Theory Gaussian overlaid (±20 min).`);
+}
+
+// ════════════════════════════════════════════════════════
+// RENDER
+// ════════════════════════════════════════════════════════
+function renderAll(data){
+  document.getElementById('empty-state').style.display='none';
+  document.getElementById('mainCanvas').style.display='block';
+  updateScaleBar(data);
+  renderChart(data);
+}
+function updateScaleBar(d){
+  document.getElementById('si-date').textContent=d.obs_date+(d.is_demo?' (DEMO)':'');
+  document.getElementById('si-peak').textContent=d.peaks.length?`${d.peaks.length} · max ${d.stats.max.toFixed(4)} a.u`:'None';
+  document.getElementById('si-noise').textContent=d.noiseRegions.length?`${d.noiseRegions.length} regions`:'None';
+  document.getElementById('si-snr').textContent=d.stats.snr.toFixed(1)+' dB';
+}
+
+// ════════════════════════════════════════════════════════
+// CHART with theory overlay
+// ════════════════════════════════════════════════════════
+function findNearestIdx(times, targetMin){
+  let best=-1, bestDiff=Infinity;
+  for(let i=0;i<times.length;i++){
+    const m=timeStrToMin(times[i]);
+    if(m===null)continue;
+    const d=Math.abs(m-targetMin);
+    if(d<bestDiff){bestDiff=d;best=i;}
+  }
+  return best;
+}
+function roundRect(ctx,x,y,w,h,r){
+  ctx.beginPath();ctx.moveTo(x+r,y);ctx.lineTo(x+w-r,y);ctx.quadraticCurveTo(x+w,y,x+w,y+r);
+  ctx.lineTo(x+w,y+h-r);ctx.quadraticCurveTo(x+w,y+h,x+w-r,y+h);ctx.lineTo(x+r,y+h);ctx.quadraticCurveTo(x,y+h,x,y+h-r);ctx.lineTo(x,y+r);ctx.quadraticCurveTo(x,y,x+r,y);ctx.closePath();
+}
+
+function renderChart(data){
+  if(chartInst){chartInst.destroy();}
+  const canvas=document.getElementById('mainCanvas');
+  const sig=data.intensity, n=sig.length;
+
+  const step=Math.max(1,Math.floor(n/16));
+  const labels=data.times.map((l,i)=>i%step===0?l:'');
+
+  const peakPts=data.peaks.map(p=>({x:p.index,y:p.value}));
+  const noiseDots=[];
+  for(const nr of data.noiseRegions){
+    const stride=Math.max(1,Math.floor((nr.end-nr.start)/20));
+    for(let i=nr.start;i<=nr.end;i+=stride)noiseDots.push({x:i,y:sig[i]});
+  }
+
+  // Build theory curve
+  const theoryData=buildTheoryDataset(data.times, data.stats, solarTransitMin);
+
+  chartInst=new Chart(canvas,{
+    type:'line',
+    data:{
+      labels,
+      datasets:[
+        // 0: Observation
+        {
+          label:'Solar Intensity',data:sig,
+          borderColor:'rgba(255,200,0,0.92)',
+          backgroundColor:ctx=>{
+            const g=ctx.chart.ctx.createLinearGradient(0,0,0,canvas.offsetHeight||500);
+            g.addColorStop(0,'rgba(255,200,0,0.28)');g.addColorStop(0.5,'rgba(255,120,0,0.07)');g.addColorStop(1,'rgba(255,80,0,0.0)');
+            return g;
+          },
+          borderWidth:2,pointRadius:0,fill:true,tension:0.38,order:3
+        },
+        // 1: Theory Gaussian
+        {
+          label:'Theory',data:theoryData,
+          borderColor:'rgba(123,104,238,0.88)',
+          backgroundColor:'rgba(123,104,238,0.07)',
+          borderWidth:2.5,
+          borderDash:[10,5],
+          pointRadius:0,fill:true,tension:0.5,order:4
+        },
+        // 2: Peaks scatter
+        {
+          label:'Peak',data:peakPts,type:'scatter',
+          backgroundColor:'rgba(255,69,0,0.95)',borderColor:'#FF4500',borderWidth:2,
+          pointRadius:10,pointHoverRadius:14,pointStyle:'triangle',
+          order:1,parsing:{xAxisKey:'x',yAxisKey:'y'}
+        },
+        // 3: Noise scatter
+        {
+          label:'Noise',data:noiseDots,type:'scatter',
+          backgroundColor:'rgba(0,191,255,0.55)',borderColor:'rgba(0,191,255,0.85)',
+          borderWidth:1,pointRadius:3.5,order:2,parsing:{xAxisKey:'x',yAxisKey:'y'}
+        }
+      ]
+    },
+    options:{
+      responsive:true,maintainAspectRatio:false,
+      animation:{
+        duration:2400,easing:'easeInOutQuart',
+        onProgress(anim){
+          const ctx2=canvas.getContext('2d');
+          const prog=anim.currentStep/anim.numSteps;
+          const ca=chartInst.chartArea; if(!ca)return;
+          const x=ca.left+(ca.right-ca.left)*prog;
+          ctx2.save();
+          ctx2.strokeStyle='rgba(255,220,100,0.55)';ctx2.lineWidth=2;
+          ctx2.shadowColor='rgba(255,200,0,0.8)';ctx2.shadowBlur=14;
+          ctx2.beginPath();ctx2.moveTo(x,ca.top);ctx2.lineTo(x,ca.bottom);ctx2.stroke();
+          ctx2.restore();
+        },
+        onComplete(){
+          setSpeech(currentData.is_demo
+            ?`☀️ Demo · Transit: ${solarTransitIST||'—'} IST · Gaussian theory overlaid (±20 min)`
+            :`📡 ${currentData.peaks.length} peaks · Transit ${solarTransitIST||'—'} IST · Theory curve shown`);
+        }
+      },
+      interaction:{mode:'index',intersect:false},
+      layout:{padding:{top:44,right:30,bottom:10,left:10}},
+      scales:{
+        x:{
+          ticks:{color:'rgba(122,155,191,0.75)',font:{family:"'Space Mono',monospace",size:9},maxRotation:45,autoSkip:true,maxTicksLimit:14},
+          grid:{color:'rgba(255,255,255,0.04)'},border:{color:'rgba(255,255,255,0.1)'},
+          title:{display:true,text:'Time (IST)  →',color:'rgba(122,155,191,0.7)',font:{family:"'Exo 2',sans-serif",size:11}}
+        },
+        y:{
+          ticks:{color:'rgba(122,155,191,0.75)',font:{family:"'Space Mono',monospace",size:9},callback:v=>v.toFixed(3)},
+          grid:{color:'rgba(255,255,255,0.045)'},border:{color:'rgba(255,255,255,0.1)'},
+          title:{display:true,text:'Solar Intensity (a.u.)  →',color:'rgba(122,155,191,0.7)',font:{family:"'Exo 2',sans-serif",size:11}}
+        }
+      },
+      plugins:{
+        legend:{display:false},
+        tooltip:{
+          backgroundColor:'rgba(4,14,40,0.97)',borderColor:'rgba(255,200,50,0.35)',borderWidth:1,
+          titleFont:{family:"'Orbitron',monospace",size:10},bodyFont:{family:"'Space Mono',monospace",size:10},
+          titleColor:'#FFD700',bodyColor:'#a0c0e0',
+          callbacks:{
+            title:items=>{const idx=items[0].dataIndex;return `⏱ ${data.times[idx]||items[0].label} IST`;},
+            label:item=>{
+              if(item.dataset.label==='Solar Intensity')return ` 📡 Observed: ${Number(item.raw).toFixed(5)} a.u`;
+              if(item.dataset.label==='Theory')return ` ≈ Theory:   ${Number(item.raw).toFixed(5)} a.u`;
+              if(item.dataset.label==='Peak')return ` 🔺 PEAK: ${Number(item.raw.y).toFixed(5)} a.u`;
+              if(item.dataset.label==='Noise')return ` ～ NOISE: ${Number(item.raw.y).toFixed(5)} a.u`;
+              return item.formattedValue;
+            }
+          }
+        }
+      }
+    },
+    plugins:[
+      {
+        id:'overlays',
+        afterDraw(chart){
+          const ctx2=chart.ctx;
+          const ca=chart.chartArea; if(!ca)return;
+          const now=Date.now();
+
+          // ── ±20 min theory window shading ──
+          if(solarTransitMin!==null){
+            const iMinus=findNearestIdx(data.times, solarTransitMin-20);
+            const iPlus =findNearestIdx(data.times, solarTransitMin+20);
+            if(iMinus>=0&&iPlus>=0){
+              const x1=chart.scales.x.getPixelForValue(iMinus);
+              const x2=chart.scales.x.getPixelForValue(iPlus);
+              ctx2.save();
+              ctx2.fillStyle='rgba(123,104,238,0.07)';
+              ctx2.fillRect(x1,ca.top,x2-x1,ca.bottom-ca.top);
+              ctx2.strokeStyle='rgba(123,104,238,0.35)';ctx2.lineWidth=1;ctx2.setLineDash([3,4]);
+              ctx2.beginPath();ctx2.moveTo(x1,ca.top);ctx2.lineTo(x1,ca.bottom);ctx2.stroke();
+              ctx2.beginPath();ctx2.moveTo(x2,ca.top);ctx2.lineTo(x2,ca.bottom);ctx2.stroke();
+              ctx2.setLineDash([]);
+              ctx2.font="8px 'Space Mono',monospace";ctx2.fillStyle='rgba(123,104,238,0.75)';
+              ctx2.textAlign='center';
+              ctx2.fillText('−20 min',x1,ca.bottom-5);
+              ctx2.fillText('+20 min',x2,ca.bottom-5);
+              ctx2.restore();
+            }
+          }
+
+          // ── Transit vertical line ──
+          if(solarTransitMin!==null){
+            const tIdx=findNearestIdx(data.times, solarTransitMin);
+            if(tIdx>=0){
+              const x=chart.scales.x.getPixelForValue(tIdx);
+              // Glowing line
+              ctx2.save();
+              ctx2.strokeStyle='rgba(255,215,0,0.88)';ctx2.lineWidth=2;
+              ctx2.setLineDash([7,3]);
+              ctx2.shadowColor='rgba(255,215,0,0.7)';ctx2.shadowBlur=10;
+              ctx2.beginPath();ctx2.moveTo(x,ca.top+30);ctx2.lineTo(x,ca.bottom);ctx2.stroke();
+              ctx2.setLineDash([]);
+              // Label pill
+              const label='☀ TRANSIT  '+(solarTransitIST||'');
+              ctx2.font="bold 10px 'Orbitron',monospace";
+              const tw=ctx2.measureText(label).width;
+              const px=x-tw/2-8, py=ca.top+2, pw=tw+16, ph=22;
+              ctx2.fillStyle='rgba(2,8,30,0.9)';ctx2.shadowBlur=0;
+              roundRect(ctx2,px,py,pw,ph,5);ctx2.fill();
+              ctx2.strokeStyle='rgba(255,215,0,0.6)';ctx2.lineWidth=1;
+              roundRect(ctx2,px,py,pw,ph,5);ctx2.stroke();
+              ctx2.fillStyle='#FFD700';ctx2.shadowBlur=6;ctx2.shadowColor='#FFD700';
+              ctx2.textAlign='left';
+              ctx2.fillText(label,px+8,py+15);
+              ctx2.restore();
+            }
+          }
+
+          // ── Peak arrows ──
+          if(data.peaks.length){
+            const meta=chart.getDatasetMeta(2);
+            meta.data.forEach((pt,idx)=>{
+              const rad=14+8*Math.abs(Math.sin((now/500)+idx*1.5));
+              ctx2.save();
+              ctx2.beginPath();ctx2.arc(pt.x,pt.y,rad,0,Math.PI*2);
+              ctx2.strokeStyle=`rgba(255,69,0,${0.45-0.3*(rad-14)/8})`;
+              ctx2.lineWidth=1.5;ctx2.shadowColor='rgba(255,60,0,0.6)';ctx2.shadowBlur=12;ctx2.stroke();ctx2.restore();
+              const arrowY=pt.y-50;
+              ctx2.save();
+              ctx2.strokeStyle='#FF4500';ctx2.lineWidth=2;ctx2.shadowColor='rgba(255,69,0,0.8)';ctx2.shadowBlur=8;
+              ctx2.beginPath();ctx2.moveTo(pt.x,arrowY+30);ctx2.lineTo(pt.x,pt.y-14);ctx2.stroke();
+              ctx2.fillStyle='#FF4500';ctx2.shadowBlur=6;
+              ctx2.beginPath();ctx2.moveTo(pt.x,pt.y-12);ctx2.lineTo(pt.x-6,pt.y-22);ctx2.lineTo(pt.x+6,pt.y-22);ctx2.closePath();ctx2.fill();
+              ctx2.font="bold 9px 'Space Mono',monospace";ctx2.fillStyle='#FF8C00';ctx2.textAlign='center';ctx2.shadowBlur=0;
+              ctx2.fillText(`P${idx+1}`,pt.x,arrowY+20);ctx2.fillText(data.peaks[idx].value.toFixed(3),pt.x,arrowY+10);
+              ctx2.restore();
+            });
+          }
+
+          // ── Noise shading ──
+          data.noiseRegions.forEach(nr=>{
+            try{
+              const xS=chart.scales.x.getPixelForValue(nr.start),xE=chart.scales.x.getPixelForValue(nr.end);
+              ctx2.save();ctx2.fillStyle='rgba(0,191,255,0.06)';ctx2.fillRect(xS,ca.top,xE-xS,ca.bottom-ca.top);
+              ctx2.strokeStyle='rgba(0,191,255,0.25)';ctx2.lineWidth=1;ctx2.setLineDash([4,4]);ctx2.strokeRect(xS,ca.top,xE-xS,ca.bottom-ca.top);
+              ctx2.setLineDash([]);ctx2.font="8px 'Space Mono',monospace";ctx2.fillStyle='rgba(0,191,255,0.6)';ctx2.textAlign='center';ctx2.fillText('～NOISE',xS+(xE-xS)/2,ca.top+12);ctx2.restore();
+            }catch(e){}
+          });
+
+          requestAnimationFrame(()=>chart.draw());
+        }
+      },
+      {
+        id:'chartTitle',
+        beforeDraw(chart){
+          const ctx2=chart.ctx,ca=chart.chartArea;if(!ca)return;
+          ctx2.save();
+          // Title
+          ctx2.font="bold 13px 'Orbitron',monospace";ctx2.fillStyle='rgba(255,200,0,0.9)';ctx2.textAlign='left';
+          ctx2.fillText(`☀️ KSO Solar Intensity Profile  ·  ${data.obs_date}${data.is_demo?' · [DEMO]':''}`,ca.left,ca.top-26);
+          // Theory legend
+          ctx2.font="9px 'Space Mono',monospace";ctx2.fillStyle='rgba(123,104,238,0.8)';
+          ctx2.fillText('╌ Theory: Gaussian transit ±20 min',ca.left,ca.top-10);
+          // Stats
+          ctx2.font="10px 'Space Mono',monospace";ctx2.fillStyle='rgba(122,155,191,0.7)';ctx2.textAlign='right';
+          ctx2.fillText(`Mean: ${data.stats.mean.toFixed(4)}  ·  Max: ${data.stats.max.toFixed(4)}  ·  SNR: ${data.stats.snr.toFixed(1)} dB  ·  N=${data.stats.count}`,ca.right,ca.top-10);
+          ctx2.restore();
+        }
+      }
+    ]
+  });
+}
+
+// ════════════════════════════════════════════════════════
+// UI HELPERS
+// ════════════════════════════════════════════════════════
+let bubbleVisible=false;
+function setSpeech(msg){
+  const b=document.getElementById('speech-bubble');
+  b.textContent=msg;b.classList.add('show');bubbleVisible=true;
+  setTimeout(()=>{b.classList.remove('show');bubbleVisible=false;},7000);
+}
+function toggleBubble(){
+  const b=document.getElementById('speech-bubble');
+  if(bubbleVisible){b.classList.remove('show');bubbleVisible=false;}
+  else{
+    b.textContent=currentData
+      ?`${currentData.peaks.length} peaks · Transit ${solarTransitIST||'—'} IST · SNR ${currentData.stats.snr.toFixed(1)} dB`
+      :`Solar noon at Kodaikanal: ${solarTransitIST||'computing…'} IST 🔭`;
+    b.classList.add('show');bubbleVisible=true;
+    setTimeout(()=>{b.classList.remove('show');bubbleVisible=false;},5000);
+  }
+}
+function showLoader(){document.getElementById('loader').classList.add('active');}
+function hideLoader(){document.getElementById('loader').classList.remove('active');}
+
+// ════════════════════════════════════════════════════════
+// INIT
+// ════════════════════════════════════════════════════════
+updateCelestialPanel();
+setInterval(updateCelestialPanel, 60000);
+
+anime({targets:'#kso-badge',translateY:[-40,0],opacity:[0,1],duration:700,easing:'easeOutCubic',delay:100});
+anime({targets:'#ctrl-panel',translateX:[-30,0],opacity:[0,1],duration:600,easing:'easeOutCubic',delay:300});
+anime({targets:'#scale-bar',translateY:[30,0],opacity:[0,1],duration:600,easing:'easeOutCubic',delay:500});
+anime({targets:'#scientist',translateX:[80,0],opacity:[0,1],duration:800,easing:'easeOutElastic',delay:900});
+anime({targets:'#celestial-panel',translateX:[60,0],opacity:[0,1],duration:700,easing:'easeOutCubic',delay:700});
+setTimeout(()=>{
+  setSpeech(`Solar Transit today: ${solarTransitIST||'computed!'} IST 🌞 Theory Gaussian ready.`);
+},2000);
+</script>
+</body>
+</html>
